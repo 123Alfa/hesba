@@ -26,24 +26,27 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      -       - name: Setup Android SDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Extract project
         run: |
+          set -e
           mkdir -p extracted
-          unzip -o hesba_github_android_project.zip -d extracted
+          unzip -t hesba-rebuild-v1.zip
+          unzip -o hesba-rebuild-v1.zip -d extracted
 
-          if [ -f extracted/package.json ]; then
-            cp -a extracted/. .
-          elif [ -f extracted/hesba_github_android_project/package.json ]; then
-            cp -a extracted/hesba_github_android_project/. .
-          else
+          PROJECT_ROOT="$(find extracted -type f -name package.json -printf '%h\n' | head -n 1)"
+
+          if [ -z "$PROJECT_ROOT" ]; then
             echo "Project files not found"
+            find extracted -maxdepth 4 -type f
             exit 1
           fi
+
+          cp -a "$PROJECT_ROOT"/. .
 
           test -f www/index.html
           test -f package.json
@@ -51,11 +54,18 @@ jobs:
 
       - name: Install dependencies
         run: |
-          npm install
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
           npm install @capacitor/core @capacitor/cli @capacitor/android
 
       - name: Create Android project
-        run: npx cap add android
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
 
       - name: Sync Android
         run: npx cap sync android
