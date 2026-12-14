@@ -1,41 +1,73 @@
 
-name: Unpack Hesba project
+name: Build Hesba Android APK
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  unpack:
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Extract project
         run: |
-          set -eux
           mkdir -p extracted
           unzip -o hesba_github_android_project.zip -d extracted
 
-          if [ -d extracted/hesba_github_android_project ]; then
+          if [ -f extracted/package.json ]; then
+            cp -a extracted/. .
+          elif [ -f extracted/hesba_github_android_project/package.json ]; then
             cp -a extracted/hesba_github_android_project/. .
           else
-            cp -a extracted/. .
+            echo "Project files not found"
+            exit 1
           fi
-
-          rm -rf extracted
 
           test -f www/index.html
           test -f package.json
           test -f capacitor.config.json
 
-      - name: Save project files
+      - name: Install dependencies
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "Extract Hesba project"
-          git push
+          npm install
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Sync Android
+        run: npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hesba-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
