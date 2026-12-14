@@ -1,1 +1,30 @@
 
+name: Unpack Hesba project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          mkdir -p extracted
+          unzip -o hesba_github_android_project.zip -d extracted
+          cp -a extracted/. .
+          rm -rf extracted
+          sed -i '/cache: npm/d' .github/workflows/android-apk.yml
+
+      - name: Save extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Extract Hesba project files"
+          git push
